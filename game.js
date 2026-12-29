@@ -35,7 +35,8 @@ function advance(){
     finish(true)
     return
   }
-  checkpoint={gun:player.gun,boost:player.boost,maxHp:player.maxHp}
+  gameEvent('cleared')
+  checkpoint={score,gun:player.gun,boost:player.boost,maxHp:player.maxHp}
   level++
   reset()
   mode='playing'
@@ -45,13 +46,31 @@ function blocked(x,y,r){
   return x<r||y<r||x>2400-r||y>1800-r||blocks.some(([a,b,w,h])=>
     x>a-r&&x<a+w+r&&y>b-r&&y<b+h+r)
 }
+let score=0
+const share=document.querySelector('#share')
+const sessionKey=new URLSearchParams(location.hash.slice(1)).get('alerts')
+if(sessionKey)history.replaceState(null,'',location.pathname)
+function gameEvent(event){
+  const link=location.protocol==='https:'?location.origin+location.pathname:'https://github.com/Devanandfarkade/Train-Game'
+  const text='Rift • '+score+' points • Level '+(level+1)+' of 3 • '+district.name
+  share.href='https://t.me/share/url?'+new URLSearchParams({url:link,text})
+  share.hidden=false
+  if(!sessionKey||event==='pause')return
+  fetch('/event',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({sessionKey,event,level:level+1,score}),keepalive:true
+  }).catch(()=>{})
+}
 let boss,hazards
 let player,drones,shots,seals,message,timer,mode,time=0,viewX,viewY
 let cameraX,cameraY,stride,footprints,departure
+let zoom=1
 const heading=document.querySelector('h1')
 const controls=story.nextElementSibling
 let keys={},mouse={x:0,y:0,down:false}
 function reset(){
+  score=checkpoint?.score??0
+  share.hidden=true
   heading.textContent='RIFT'
   heading.style.fontSize=''
   controls.hidden=false
@@ -90,6 +109,7 @@ reset()
 function pause(){
   if(mode!=='playing')return
   mode='paused'
+  gameEvent('pause')
   story.textContent=boss?'Paused. Defeat the station guard. Dodge red fire and marked zones.':seals.length?'Paused. Follow the arrow to the next bolt.':'Paused. Follow the gold arrow to board the train.'
   panel.hidden=false
   button.textContent='ENTER TO RESUME →'
@@ -107,6 +127,7 @@ button.onclick=()=>{
 }
 onblur=pause
 onkeydown=e=>{
+  if(e.target===share&&e.code==='Enter')return
   if(e.code==='Space')e.preventDefault()
   if(e.code==='Enter')e.preventDefault()
   const restart=(mode==='won'||mode==='lost')&&e.code==='KeyR'
@@ -128,6 +149,7 @@ canvas.onmousedown=e=>{onmousemove(e);mouse.down=e.button===0}
 onmouseup=()=>mouse.down=false
 function finish(won){
   mode=won?'won':'lost'
+  gameEvent(mode)
   panel.hidden=false
   mouse.down=false
   story.textContent=won?
@@ -224,7 +246,7 @@ function aim(){
     }
   }
   if(mouse.down&&!keys.Space){
-    return Math.atan2(mouse.y+viewY-player.y,mouse.x+viewX-player.x)
+    return Math.atan2(mouse.y/zoom+viewY-player.y,mouse.x/zoom+viewX-player.x)
   }
   return player.facing
 }
@@ -275,12 +297,14 @@ function update(dt){
     const hit=drones.find(d=>d.hp>0&&distance(s,d)<(d===boss?44:22))
     if(hit){
       hit.hp--
+      if(hit.hp===0)score+=hit===boss?1000:100
       hit.flash=.06
       return false
     }
     const seal=seals.find(a=>distance(a,s)<34)
     if(!seal)return true
     const kind=['Armor','Speed','Health','Health','Health'][district.bolts.length-seals.length]
+    score+=250
     seals.splice(seals.indexOf(seal),1)
     if(!seals.length&&p.hp>0)spawnBoss()
     pickups.push({kind,pending:true})
@@ -532,10 +556,15 @@ function drawEnemy(enemy){
 }
 function draw(){
   const w=canvas.width,h=canvas.height,p=player
-  viewX=cameraX-w/2
-  viewY=cameraY-h/2
+  zoom=Math.max(1,w/2400,h/1800)
+  const visibleWidth=w/zoom,visibleHeight=h/zoom
+  viewX=Math.max(0,Math.min(cameraX-visibleWidth/2,2400-visibleWidth))
+  viewY=Math.max(0,Math.min(cameraY-visibleHeight/2,1800-visibleHeight))
+  const screenX=Math.round((p.x-viewX)*zoom)
+  const screenY=Math.round((p.y-viewY)*zoom)
   rect(0,0,w,h,'#030717')
   g.save()
+  g.scale(zoom,zoom)
   g.translate(-viewX,-viewY)
   rect(0,0,2400,1800,'#101d34')
   for(let x=0;x<2400;x+=50)line(x,0,x,1800,'#172641')
@@ -620,13 +649,18 @@ function draw(){
     rect(0,0,w,h,pink)
     g.globalAlpha=1
   }
+  g.save()
+  const nearTop=screenY<Math.min(210,h*.4)
+  if(nearTop)g.translate(0,h-165)
   if(boss){
-    const top=w<850?116:20
+    const top=w<850?86:20
     rect(w/2-155,top,310,62,'#07091bf5')
     label(boss.name.toUpperCase(),w/2,top+24,pink,17)
     rect(w/2-137,top+37,274,10,'#452035')
     rect(w/2-137,top+37,274*boss.hp/boss.maxHp,10,pink)
   }
+  rect(18,106,222,24,'#050c20ed')
+  label('SCORE   '+score,34,122,white,13,'left')
   const healthColor=p.hp<=2?pink:mint
   rect(18,18,222,60,'#050c20ed')
   rect(18,18,3,60,healthColor)
@@ -643,6 +677,7 @@ function draw(){
   for(let i=0;i<total;i++)rect(w-228+i*198/total,54,198/total-6,8,i<total-seals.length?mint:'#425372')
   rect(w-246,78,228,28,'#050c20ed')
   label('Level '+(level+1)+' / 3 • '+district.name,w-132,96,gold,13)
+  g.restore()
   if(mode==='boarding'){
     const elapsed=time-departure
     rect(0,0,w,h,'#031020bf')
@@ -661,14 +696,19 @@ function draw(){
       if(hazards.length)action='Move out of the red circle!'
     }else if(nearby)action=seals.length?'Hold SPACE to shoot the bolt':'Move into the gold circle to board'
     else if(danger)action='Hold SPACE to shoot enemies'
+    g.save()
+    if(nearTop)g.translate(0,-160)
+    else if(screenY>h-160)g.translate(0,245-h)
     rect(w/2-250,h-93,500,78,'#040b20f5')
-    drawTrail(target,Math.round(p.x-viewX),Math.round(p.y-viewY))
     label(action,w/2,h-61,seals.length?mint:gold,18)
     label('Arrow keys move   •   Hold Space to shoot',w/2,h-34,white,14)
     if(noticeTime>0)label(notice,w/2,h-112,gold,17)
+    g.restore()
+    drawTrail(target,screenX,screenY)
     if(timer>0&&!boss){
-      rect(w/2-240,90,480,42,'#040b20ee')
-      label(message,w/2,116,white)
+      const bannerY=nearTop?h-330:90
+      rect(w/2-240,bannerY,480,42,'#040b20ee')
+      label(message,w/2,bannerY+26,white)
     }
   }
 }
