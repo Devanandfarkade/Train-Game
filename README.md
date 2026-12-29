@@ -2,6 +2,10 @@
 
 [Play Rift online](https://rift-neon-district.bluishpapaya6.chatgpt.site/)
 
+[Watch a short gameplay demo](https://raw.githubusercontent.com/Devanandfarkade/Train-Game/main/Rift-gameplay.webm)
+
+Press E or tap Rewind to return to your position up to three seconds ago. Recover lost health and let your echo absorb enemy shots. Each bolt adds one charge. Choose an arcade name or play as Guest. Each name's best score stays in the current browser.
+
 Open `index.html` in a desktop browser and press Enter. Move with WASD or the arrow keys, hold Shift to sprint, and hold Space to fire. Follow the arrow, break the bolts, defeat the guard, and board the train.
 
 Press Escape to share a score through Telegram. Sharing opens a draft with a link to the playable game.
