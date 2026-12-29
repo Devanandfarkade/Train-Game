@@ -48,8 +48,21 @@ function blocked(x,y,r){
 }
 let score=0
 const share=document.querySelector('#share')
+const telegram=window.Telegram?.WebApp
+const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||
+  ['android','android_x','ios'].includes(telegram?.platform)
+if(telegram?.initData){
+  telegram.ready()
+  telegram.expand()
+  if(telegram.isVersionAtLeast('7.7'))telegram.disableVerticalSwipes()
+  telegram.onEvent('deactivated',pause)
+  share.onclick=event=>{
+    event.preventDefault()
+    telegram.openTelegramLink(share.href)
+  }
+}
 const sessionKey=new URLSearchParams(location.hash.slice(1)).get('alerts')
-if(sessionKey)history.replaceState(null,'',location.pathname)
+if(sessionKey)history.replaceState(null,'',location.pathname+location.search)
 function gameEvent(event){
   const link=location.protocol==='https:'?location.origin+location.pathname:'https://rift-neon-district.bluishpapaya6.chatgpt.site/'
   const text='Rift • '+score+' points • Level '+(level+1)+' of 3 • '+district.name
@@ -68,6 +81,53 @@ let zoom=1
 const heading=document.querySelector('h1')
 const controls=story.nextElementSibling
 let keys={},mouse={x:0,y:0,down:false}
+const touch={x:0,y:0,sprint:false,fire:false}
+const releasePads=[]
+if(mobile){
+  document.body.classList.add('mobile')
+  controls.innerHTML='<b>Drag the left stick</b> to move. Push to the rim to sprint.<br><b>Hold FIRE</b> to aim and shoot automatically.'
+  button.textContent='PLAY'
+  document.querySelector('#pause').onclick=pause
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+  const stick=document.querySelector('#stick')
+  const firePad=document.querySelector('#fire')
+  function bindPad(element,change){
+    let owner=null
+    element.onpointerdown=e=>{
+      if(owner!==null||mode!=='playing')return
+      e.preventDefault()
+      owner=e.pointerId
+      element.setPointerCapture(owner)
+      change(e)
+    }
+    element.onpointermove=e=>{if(owner===e.pointerId)change(e)}
+    function release(){
+      owner=null
+      change(null)
+    }
+    releasePads.push(release)
+    element.onlostpointercapture=element.onpointerup=element.onpointercancel=e=>{
+      if(owner===e.pointerId)release()
+    }
+  }
+  bindPad(stick,e=>{
+    const bounds=stick.getBoundingClientRect()
+    const x=e?e.clientX-bounds.left-bounds.width/2:0
+    const y=e?e.clientY-bounds.top-bounds.height/2:0
+    const length=Math.hypot(x,y)
+    const travel=bounds.width*.32
+    const ratio=Math.min(1,length/travel)
+    touch.x=ratio>.14?x/length:0
+    touch.y=ratio>.14?y/length:0
+    touch.sprint=ratio>.85
+    stick.classList.toggle('active',touch.sprint)
+    stick.firstElementChild.style.transform='translate('+touch.x*ratio*travel+'px,'+touch.y*ratio*travel+'px)'
+  })
+  bindPad(firePad,e=>{
+    touch.fire=Boolean(e)
+    firePad.classList.toggle('active',touch.fire)
+  })
+}
 function reset(){
   score=checkpoint?.score??0
   share.hidden=true
@@ -108,11 +168,12 @@ function reset(){
 reset()
 function pause(){
   if(mode!=='playing')return
+  releasePads.forEach(release=>release())
   mode='paused'
   gameEvent('pause')
   story.textContent=boss?'Paused. Defeat the station guard. Dodge red fire and marked zones.':seals.length?'Paused. Follow the arrow to the next bolt.':'Paused. Follow the gold arrow to board the train.'
   panel.hidden=false
-  button.textContent='ENTER TO RESUME →'
+  button.textContent=mobile?'RESUME':'ENTER TO RESUME →'
   keys={}
   mouse.down=false
 }
@@ -148,6 +209,7 @@ onmousemove=e=>{mouse.x=e.clientX;mouse.y=e.clientY}
 canvas.onmousedown=e=>{onmousemove(e);mouse.down=e.button===0}
 onmouseup=()=>mouse.down=false
 function finish(won){
+  releasePads.forEach(release=>release())
   mode=won?'won':'lost'
   gameEvent(mode)
   panel.hidden=false
@@ -158,7 +220,7 @@ function finish(won){
   controls.hidden=true
   heading.style.fontSize='clamp(36px,6vw,95px)'
   heading.textContent=won?'MISSION COMPLETE':'SIGNAL LOST'
-  button.textContent=won?'R • PLAY AGAIN':'R • TRY AGAIN'
+  button.textContent=(mobile?'':'R • ')+(won?'PLAY AGAIN':'TRY AGAIN')
 }
 function fire(source,angle,enemy){
   const speed=enemy?245+level*45:950
@@ -230,7 +292,7 @@ function updateEnemies(dt){
   })
 }
 function aim(){
-  if(keys.Space){
+  if(keys.Space||touch.fire){
     const targets=[...seals,...drones].filter(a=>distance(player,a)<460)
     targets.sort((a,b)=>distance(player,a)-distance(player,b))
     for(const target of targets){
@@ -245,7 +307,7 @@ function aim(){
       if(clear)return angle
     }
   }
-  if(mouse.down&&!keys.Space){
+  if(mouse.down&&!keys.Space&&!touch.fire){
     return Math.atan2(mouse.y/zoom+viewY-player.y,mouse.x/zoom+viewX-player.x)
   }
   return player.facing
@@ -255,10 +317,10 @@ function update(dt){
   noticeTime-=dt
   const p=player
   for(const k of ['fire','immune'])p[k]-=dt
-  const dx=Number(keys.KeyD||keys.ArrowRight||false)-Number(keys.KeyA||keys.ArrowLeft||false)
-  const dy=Number(keys.KeyS||keys.ArrowDown||false)-Number(keys.KeyW||keys.ArrowUp||false)
+  const dx=touch.x||Number(keys.KeyD||keys.ArrowRight||false)-Number(keys.KeyA||keys.ArrowLeft||false)
+  const dy=touch.y||Number(keys.KeyS||keys.ArrowDown||false)-Number(keys.KeyW||keys.ArrowUp||false)
   if(dx||dy)p.facing=Math.atan2(dy,dx)
-  p.sprinting=Boolean((keys.ShiftLeft||keys.ShiftRight)&&(dx||dy))
+  p.sprinting=Boolean((touch.sprint||keys.ShiftLeft||keys.ShiftRight)&&(dx||dy))
   const sprintSpeed=p.boost ? 500 : 420
   const speed=p.sprinting ? sprintSpeed : 250
   const step=speed*dt/(Math.hypot(dx,dy)||1)
@@ -274,7 +336,7 @@ function update(dt){
   const follow=1-Math.exp(-8*dt)
   cameraX+=(p.x-cameraX)*follow
   cameraY+=(p.y-cameraY)*follow
-  if((mouse.down||keys.Space)&&p.fire<=0){
+  if((mouse.down||keys.Space||touch.fire)&&p.fire<=0){
     const angle=aim()
     fire(p,angle,false)
     if(p.gun===2){
@@ -384,7 +446,7 @@ function light(x,y,r,color){
   rect(x-r,y-r,2*r,2*r,gradient)
 }
 function roof([x,y,w,h],i){
-  if(x>viewX+canvas.width+150||x+w<viewX-150||y>viewY+canvas.height+150||y+h<viewY-150)return
+  if(x>viewX+canvas.width/zoom+150||x+w<viewX-150||y>viewY+canvas.height/zoom+150||y+h<viewY-150)return
   const type=i%4
   const color=[gold,mint,'#cb95ff','#ff8464'][type]
   g.save()
@@ -554,12 +616,49 @@ function drawEnemy(enemy){
   }
   g.restore()
 }
+function mobileHud(w,h,x,y){
+  const p=player
+  const total=district.bolts.length
+  const target=seals[0]||gate
+  const short=h<470
+  const top=Math.max(6,document.querySelector('#pause').offsetTop)
+  const width=Math.min(420,w-85)
+  const left=(w-width-52)/2
+  const bar=width-24
+  g.save()
+  g.translate(left,top)
+  rect(0,0,width,46,'#040b20ed')
+  label('HP '+p.hp+'/'+p.maxHp,12,17,mint,12,'left')
+  label(boss?score+' pts':'LV '+(level+1)+'   '+score+' pts',width-12,17,white,12,'right')
+  for(let i=0;i<p.maxHp;i++)rect(12+i*bar/p.maxHp,26,bar/p.maxHp-3,6,i<p.hp?mint:'#354260')
+  if(boss){
+    label(boss.name,width/2-6,17,pink,width<280?10:12)
+    rect(12,36,bar*boss.hp/boss.maxHp,5,pink)
+  }
+  g.restore()
+  let hint=seals.length?'Bolts '+(total-seals.length)+'/'+total+' • Follow the arrow':'Board the train'
+  if(boss)hint=hazards.length?'Dodge the red circle!':'Defeat the boss'
+  else if(seals.length&&distance(p,target)<210)hint='Hold FIRE to hit the bolt'
+  if(noticeTime>0&&!hazards.length)hint=notice
+  const hintY=top+61
+  const box=Math.min(w-20,Math.max(200,hint.length*7.5+24))
+  rect((w-box)/2,hintY-14,box,24,'#040b20df')
+  label(hint,w/2,hintY+3,gold,12)
+  if(timer>0&&!short&&!boss){
+    rect(5,hintY+14,w-10,26,'#040b20da')
+    label(message,w/2,hintY+31,white,Math.min(12,(w-20)/message.length/0.61))
+  }
+  drawTrail(target,x,y)
+}
 function draw(){
   const w=canvas.width,h=canvas.height,p=player
-  zoom=Math.max(1,w/2400,h/1800)
+  zoom=Math.max(mobile?Math.min(1,Math.max(.55,Math.min(w,h)/620)):1,w/2400,h/1800)
   const visibleWidth=w/zoom,visibleHeight=h/zoom
-  viewX=Math.max(0,Math.min(cameraX-visibleWidth/2,2400-visibleWidth))
-  viewY=Math.max(0,Math.min(cameraY-visibleHeight/2,1800-visibleHeight))
+  const side=mobile?40/zoom:0
+  const top=mobile?Math.min(h*.32,120)/zoom:0
+  const bottom=mobile?Math.min(h*.38,155)/zoom:0
+  viewX=Math.max(-side,Math.min(cameraX-visibleWidth/2,2400+side-visibleWidth))
+  viewY=Math.max(-top,Math.min(cameraY-visibleHeight/2,1800+bottom-visibleHeight))
   const screenX=Math.round((p.x-viewX)*zoom)
   const screenY=Math.round((p.y-viewY)*zoom)
   rect(0,0,w,h,'#030717')
@@ -567,6 +666,11 @@ function draw(){
   g.scale(zoom,zoom)
   g.translate(-viewX,-viewY)
   rect(0,0,2400,1800,'#101d34')
+  if(mobile){
+    g.strokeStyle='#55738c'
+    g.lineWidth=5
+    g.strokeRect(0,0,2400,1800)
+  }
   for(let x=0;x<2400;x+=50)line(x,0,x,1800,'#172641')
   for(let y=0;y<1800;y+=50)line(0,y,2400,y,'#172641')
   for(let y of [520,970,1420]){
@@ -649,6 +753,10 @@ function draw(){
     rect(0,0,w,h,pink)
     g.globalAlpha=1
   }
+  if(mobile&&mode==='playing'){
+    mobileHud(w,h,screenX,screenY)
+    return
+  }
   g.save()
   const nearTop=screenY<Math.min(210,h*.4)
   if(nearTop)g.translate(0,h-165)
@@ -684,7 +792,7 @@ function draw(){
     const trainX=w/2-235+Math.pow(Math.max(0,elapsed-.85),2)*w
     rect(trainX,h/2-45,470,90,gold)
     for(let n=0;n<8;n++)rect(trainX+14+n*56,h/2-33,46,40,'#16233a')
-    label(level===2?'ALL ABOARD  •  LAST TRAIN':'Next stop: '+districts[level+1].name,w/2,h/2+95,gold,20)
+    label(level===2?'ALL ABOARD  •  LAST TRAIN':'Next stop: '+districts[level+1].name,w/2,h/2+70,gold,mobile?15:20)
     if(elapsed>2.1)advance()
   }else if(mode==='playing'){
     const target=seals[0]||gate

@@ -57,7 +57,7 @@ async function telegram(request,env){
   const chat=message.chat.id
   const id=await digest(env.RIFT_STORAGE_KEY+':chat:'+chat)
   let url=new URL(request.url).origin+'/'
-  let text='Play Rift on a computer with a keyboard. Move with WASD, hold Space to fire and Shift to sprint. Send /alerts for level updates.'
+  let text='Tap Play Rift to start inside Telegram. Drag the left stick to move, push farther to sprint and hold FIRE to shoot. Send /alerts for level updates.'
   if(action==='/alerts'){
     const key=crypto.randomUUID()
     await env.BUCKET.put('alerts/'+id,JSON.stringify({chat,key,expires:Date.now()+7200000,next:0}))
@@ -68,7 +68,7 @@ async function telegram(request,env){
     await env.BUCKET.delete('alerts/'+id)
     return Response.json({method:'sendMessage',chat_id:chat,text:'Rift alerts are off.'})
   }
-  return Response.json({method:'sendMessage',chat_id:chat,text,reply_markup:{inline_keyboard:[[{text:'Play Rift',url}]]}})
+  return Response.json({method:'sendMessage',chat_id:chat,text,reply_markup:{inline_keyboard:[[{text:'Play Rift',web_app:{url}}]]}})
 }
 
 export default {

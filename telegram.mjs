@@ -45,8 +45,8 @@ async function command(message){
   if(alerts)sessions.set(key,{chat,expires:Date.now()+7200000,next:0})
   const url=origin+'/'+(alerts?'#alerts='+key:'')
   const text=alerts?'Play from this button for level and run alerts for two hours. Use /stop to turn them off.':
-    'Rift • Use a keyboard to play. Send /alerts for a game with private progress alerts.'
-  await telegram('sendMessage',{chat_id:chat,text,reply_markup:{inline_keyboard:[[{text:'Play Rift',url}]]}})
+    'Rift • Drag to move and hold FIRE to shoot. Send /alerts for a game with private progress alerts.'
+  await telegram('sendMessage',{chat_id:chat,text,reply_markup:{inline_keyboard:[[{text:'Play Rift',web_app:{url}}]]}})
 }
 
 async function poll(){

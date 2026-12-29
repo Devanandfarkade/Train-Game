@@ -1,14 +1,38 @@
 <!doctype html>
 <meta charset=utf-8>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
 <title>Rift</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#060b18;color:#edfaff;font:16px system-ui;overflow:hidden}canvas{display:block;cursor:crosshair}section{position:absolute;inset:0;display:grid;align-content:center;padding:9vw;background:linear-gradient(90deg,#040918fa,#040918c9 39%,transparent)}small,button{font:bold 13px monospace;letter-spacing:3px;color:#68ffec}h1{font:italic 1000 clamp(80px,15vw,212px)/.86 Arial;margin:24px 0;letter-spacing:-.07em;text-shadow:5px 1px #ff3980}p{max-width:420px;line-height:1.6;color:#d0daed}button{cursor:pointer;background:#70ffe7;color:#031329;border:none;padding:18px 26px;justify-self:start;margin-top:18px}button:hover{background:white}[hidden]{display:none}
 #share{color:#78f5ef;font:bold 15px system-ui;margin-top:16px;justify-self:start}
 section{overflow:auto;align-content:safe center}
+body{overscroll-behavior:none}
+#pad{display:none}
+.mobile{--edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));--bottom:max(14px,env(safe-area-inset-bottom));--size:clamp(94px,26vmin,130px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mobile canvas,.mobile #pad{touch-action:none}
+.mobile section{padding:20px max(24px,var(--edge));background:linear-gradient(110deg,#040918fa,#040918cf)}
+.mobile h1{font-size:clamp(58px,19vmin,100px);margin:12px 0}
+.mobile p{font-size:15px;margin:7px 0}
+.mobile button{margin-top:10px}
+.mobile section[hidden]+#pad{display:block;position:fixed;inset:0;pointer-events:none}
+#pad button{pointer-events:auto;touch-action:none;position:absolute;margin:0;padding:0;border-radius:50%;border:2px solid #74fcebb0;background:#071a2eca;color:#9effee;letter-spacing:1px;-webkit-tap-highlight-color:transparent}
+#stick{bottom:var(--bottom);left:var(--edge);width:var(--size);height:var(--size);box-shadow:inset 0 0 0 9px #65ffe510}
+#stick span{position:absolute;inset:30%;border-radius:50%;background:#89f9e6;box-shadow:0 0 18px #65ffe55c}
+#stick.active{border-color:#ffd373}
+#pad #fire{bottom:calc(var(--bottom) + 6px);right:var(--edge);width:calc(var(--size) - 12px);height:calc(var(--size) - 12px);background:#491b36dd;color:white;border-color:#ff7d9f;font-size:16px;box-shadow:inset 0 0 0 6px #ff477f30}
+#pad #fire.active{background:#e32c63}
+#pad #pause{top:max(6px,env(safe-area-inset-top));right:var(--edge);width:44px;height:44px;border-radius:12px}
+@media(max-height:460px){.mobile small{display:none}.mobile section{padding-block:10px}.mobile p{font-size:14px;line-height:1.35}.mobile h1{margin:4px 0}.mobile button{padding:12px 20px}}
 </style>
 <canvas></canvas>
 <section><small>02:17 AM</small><h1>RIFT</h1><p id="story">Follow the arrow. Shoot the bolts, defeat the station boss, then board the train. Walk over gold pickups for upgrades.</p><p><b>Move</b> with WASD or arrow keys<br><b>Hold Space</b> to shoot bolts and enemies<br>Hold Shift to sprint · Esc to pause</p><button>PRESS ENTER TO PLAY →</button><a hidden id="share" target="_blank" rel="noopener noreferrer">Share score on Telegram</a></section>
-<script src="game.js"></script>
+<div id="pad">
+  <button id="stick" aria-label="Drag to move, drag farther to sprint"><span></span></button>
+  <button id="fire">FIRE</button>
+  <button id="pause" aria-label="Pause">Ⅱ</button>
+</div>
+<script src="game.js" defer></script>
 
 
 
