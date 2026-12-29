@@ -1,8 +1,10 @@
 # Rift
 
+[Play Rift online](https://rift-neon-district.bluishpapaya6.chatgpt.site/)
+
 Open `index.html` in a desktop browser and press Enter. Move with WASD or the arrow keys, hold Shift to sprint, and hold Space to fire. Follow the arrow, break the bolts, defeat the guard, and board the train.
 
-Press Escape to share a score through Telegram. Sharing opens a draft for you to send. Local games link to this repository. Hosted games link to the playable site.
+Press Escape to share a score through Telegram. Sharing opens a draft with a link to the playable game.
 
 ## Optional Telegram bot
 

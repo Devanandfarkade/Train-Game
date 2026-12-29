@@ -51,7 +51,7 @@ const share=document.querySelector('#share')
 const sessionKey=new URLSearchParams(location.hash.slice(1)).get('alerts')
 if(sessionKey)history.replaceState(null,'',location.pathname)
 function gameEvent(event){
-  const link=location.protocol==='https:'?location.origin+location.pathname:'https://github.com/Devanandfarkade/Train-Game'
+  const link=location.protocol==='https:'?location.origin+location.pathname:'https://rift-neon-district.bluishpapaya6.chatgpt.site/'
   const text='Rift • '+score+' points • Level '+(level+1)+' of 3 • '+district.name
   share.href='https://t.me/share/url?'+new URLSearchParams({url:link,text})
   share.hidden=false
