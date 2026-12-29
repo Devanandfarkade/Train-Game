@@ -6,7 +6,13 @@ Open `index.html` in a desktop browser and press Enter. Move with WASD or the ar
 
 Press Escape to share a score through Telegram. Sharing opens a draft with a link to the playable game.
 
-## Optional Telegram bot
+## Telegram
+
+Open [@RiftAdventureBot](https://t.me/RiftAdventureBot) and press Start. Use `/play` for a standard link, `/alerts` for a private two-hour progress link, or `/stop` to disable alerts. Open the personal link on a computer with a keyboard.
+
+The live webhook uses `rift-worker.mjs`. Its deployment bundles the contents of `index.html` and `game.js` as the string constants `html` and `game` before the worker code. It requires a private R2 binding named `BUCKET` and the original hosted secrets `RIFT_STORAGE_KEY`, `BOT_FINGERPRINT` and `HOOK_FINGERPRINT`. Preserve these across updates. The bot credential is encrypted in the bucket.
+
+## Optional standalone server for a separate bot
 
 1. Create a dedicated bot with [BotFather](https://t.me/BotFather) using `/newbot`.
 2. Deploy the repository to a single Node.js 22 web service with HTTPS. Set its start command to `node telegram.mjs`. The service uses the host's `PORT` or 3000.

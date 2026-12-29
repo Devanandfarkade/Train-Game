@@ -1,4 +1,5 @@
 .rift-host/
 rift-host.tar.gz
+rift-host-*.tar.gz
 .env
 .env.*
