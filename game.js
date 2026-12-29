@@ -105,10 +105,67 @@ const heading=document.querySelector('h1')
 const controls=story.nextElementSibling
 let keys={},mouse={x:0,y:0,down:false}
 const touch={x:0,y:0,sprint:false,fire:false}
+const rewindButton=document.querySelector('#rewind')
+const soundButton=document.querySelector('#sound')
+let audio,soundOn=true
+soundButton.onclick=()=>{
+  soundOn=!soundOn
+  soundButton.textContent=soundOn?'Sound on':'Sound off'
+}
+function effect(start,end,duration,volume=.035){
+  if(!soundOn||!audio||audio.state!=='running')return
+  const wave=audio.createOscillator(),gain=audio.createGain()
+  const now=audio.currentTime
+  wave.type='triangle'
+  wave.frequency.setValueAtTime(start,now)
+  wave.frequency.exponentialRampToValueAtTime(end,now+duration)
+  gain.gain.setValueAtTime(volume,now)
+  gain.gain.exponentialRampToValueAtTime(.0001,now+duration)
+  wave.connect(gain).connect(audio.destination)
+  wave.start(now)
+  wave.stop(now+duration)
+}
+let historyFrames,echo,charges,runTime
+function syncRewind(){
+  rewindButton.disabled=!charges||Boolean(echo)
+  rewindButton.textContent=echo?'Echo active':'Rewind ×'+charges
+}
+function rewind(){
+  if(mode!=='playing'||!charges||echo||historyFrames.length<2)return
+  const past=historyFrames[0]
+  charges--
+  echo={frames:historyFrames,start:runTime,index:0,point:past}
+  historyFrames=[]
+  player.x=cameraX=past.x
+  player.y=cameraY=past.y
+  player.hp=Math.max(player.hp,past.hp)
+  player.immune=Math.max(player.immune,.65)
+  footprints=[]
+  syncRewind()
+  effect(1200,55,.55,.09)
+}
+rewindButton.onclick=rewind
+function updateMemory(dt){
+  runTime+=dt
+  if(!historyFrames.length||runTime-historyFrames.at(-1).t>=.03){
+    historyFrames.push({x:player.x,y:player.y,hp:player.hp,t:runTime})
+  }
+  while(historyFrames.length>1&&historyFrames[0].t<runTime-3)historyFrames.shift()
+  if(!echo)return
+  const elapsed=runTime-echo.start
+  if(elapsed>=3){
+    echo=null
+    syncRewind()
+    return
+  }
+  const frames=echo.frames
+  while(echo.index+1<frames.length&&frames[echo.index+1].t-frames[0].t<=elapsed)echo.index++
+  echo.point=frames[echo.index]
+}
 const releasePads=[]
 if(mobile){
   document.body.classList.add('mobile')
-  controls.innerHTML='<b>Drag the left stick</b> to move. Push to the rim to sprint.<br><b>Hold FIRE</b> to aim and shoot automatically.'
+  controls.innerHTML='<b>Drag the stick</b> to move. Push to the rim to sprint.<br><b>Hold FIRE</b> to shoot. Tap <b>Rewind</b> to escape.'
   button.textContent='PLAY'
   document.querySelector('#pause').onclick=pause
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
@@ -152,6 +209,11 @@ if(mobile){
   })
 }
 function reset(){
+  historyFrames=[]
+  echo=null
+  runTime=0
+  charges=1
+  syncRewind()
   score=checkpoint?.score??0
   share.hidden=true
   heading.textContent='RIFT'
@@ -205,6 +267,10 @@ function pause(){
   mouse.down=false
 }
 button.onclick=()=>{
+  if(soundOn&&window.AudioContext){
+    audio??=new AudioContext()
+    audio.resume().catch(()=>{})
+  }
   profile.hidden=true
   if(mode==='won'){
     level=0
@@ -216,7 +282,8 @@ button.onclick=()=>{
 }
 onblur=pause
 onkeydown=e=>{
-  if(e.target===playerName)return
+  if(e.target===playerName||e.target===soundButton)return
+  if(e.code==='KeyE'&&!e.repeat)rewind()
   if(e.target===share&&e.code==='Enter')return
   if(e.code==='Space')e.preventDefault()
   if(e.code==='Enter')e.preventDefault()
@@ -258,6 +325,7 @@ function fire(source,angle,enemy){
 }
 function damage(amount){
   if(player.immune>0)return
+  effect(165,35,.23,.085)
   player.hp=Math.max(0,player.hp-amount)
   player.immune=.95
 }
@@ -349,6 +417,7 @@ function aim(){
   return player.facing
 }
 function update(dt){
+  updateMemory(dt)
   timer-=dt
   noticeTime-=dt
   const p=player
@@ -375,6 +444,7 @@ function update(dt){
   if((mouse.down||keys.Space||touch.fire)&&p.fire<=0){
     const angle=aim()
     fire(p,angle,false)
+    effect(380,72,.09)
     if(p.gun===2){
       fire(p,angle-.105,false)
       fire(p,angle+.105,false)
@@ -388,6 +458,7 @@ function update(dt){
     s.life-=dt
     if(s.life<0||blocked(s.x,s.y,2))return false
     if(s.enemy){
+      if(echo&&distance(s,echo.point)<32)return false
       if(distance(s,p)>18)return true
       damage(1)
       return false
@@ -403,6 +474,9 @@ function update(dt){
     if(!seal)return true
     const kind=['Armor','Speed','Health','Health','Health'][district.bolts.length-seals.length]
     score+=250
+    charges++
+    syncRewind()
+    effect(470,1450,.28,.06)
     seals.splice(seals.indexOf(seal),1)
     if(!seals.length&&p.hp>0)spawnBoss()
     pickups.push({kind,pending:true})
@@ -412,6 +486,7 @@ function update(dt){
     return false
   })
   if(boss&&boss.hp<=0){
+    effect(280,25,.8,.1)
     boss=null
     hazards=[]
     shots=shots.filter(s=>!s.enemy)
@@ -747,6 +822,20 @@ function draw(){
     ring(zone.x,zone.y,zone.radius*(1-zone.delay),gold,3)
     light(zone.x,zone.y,zone.radius,pink)
   }
+  if(echo){
+    g.save()
+    g.globalAlpha=.7
+    for(let i=echo.index;i<echo.frames.length;i+=3){
+      const f=echo.frames[i]
+      rect(f.x-2,f.y-2,4,4,'#d0afff')
+    }
+    const {x,y}=echo.point
+    glow('#af83ff')
+    ring(x,y,31,'#ceadff',3)
+    ring(x,y,13,'#f5ebff',5)
+    label('ECHO',x,y-41,'#e7d5ff',12)
+    g.restore()
+  }
   for(const enemy of drones)drawEnemy(enemy)
   for(const s of shots){
     const c=s.enemy?pink:mint
@@ -804,7 +893,8 @@ function draw(){
     rect(w/2-137,top+37,274*boss.hp/boss.maxHp,10,pink)
   }
   rect(18,106,222,24,'#050c20ed')
-  label('SCORE   '+score,34,122,white,13,'left')
+  label('SCORE '+score,30,122,white,12,'left')
+  label(echo?'ECHO ACTIVE':'E  REWIND ×'+charges,229,122,'#d6bbff',12,'right')
   const healthColor=p.hp<=2?pink:mint
   rect(18,18,222,60,'#050c20ed')
   rect(18,18,3,60,healthColor)
