@@ -6,6 +6,9 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#060b18;color:#edfaff;font:16px system-ui;overflow:hidden}canvas{display:block;cursor:crosshair}section{position:absolute;inset:0;display:grid;align-content:center;padding:9vw;background:linear-gradient(90deg,#040918fa,#040918c9 39%,transparent)}small,button{font:bold 13px monospace;letter-spacing:3px;color:#68ffec}h1{font:italic 1000 clamp(80px,15vw,212px)/.86 Arial;margin:24px 0;letter-spacing:-.07em;text-shadow:5px 1px #ff3980}p{max-width:420px;line-height:1.6;color:#d0daed}button{cursor:pointer;background:#70ffe7;color:#031329;border:none;padding:18px 26px;justify-self:start;margin-top:18px}button:hover{background:white}[hidden]{display:none}
 #share{color:#78f5ef;font:bold 15px system-ui;margin-top:16px;justify-self:start}
+#profile{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:14px monospace;color:#b5cde3;margin-top:6px}
+#playerName{background:#101d34;color:#70ffe7;border:1px solid #416279;border-radius:6px;font:600 16px system-ui;padding:8px}
+#record{font:14px/1.5 monospace;color:#ffdc8f;margin-top:8px;max-width:420px}
 section{overflow:auto;align-content:safe center}
 body{overscroll-behavior:none}
 #pad{display:none}
@@ -26,7 +29,22 @@ body{overscroll-behavior:none}
 @media(max-height:460px){.mobile small{display:none}.mobile section{padding-block:10px}.mobile p{font-size:14px;line-height:1.35}.mobile h1{margin:4px 0}.mobile button{padding:12px 20px}}
 </style>
 <canvas></canvas>
-<section><small>02:17 AM</small><h1>RIFT</h1><p id="story">Follow the arrow. Shoot the bolts, defeat the station boss, then board the train. Walk over gold pickups for upgrades.</p><p><b>Move</b> with WASD or arrow keys<br><b>Hold Space</b> to shoot bolts and enemies<br>Hold Shift to sprint · Esc to pause</p><button>PRESS ENTER TO PLAY →</button><a hidden id="share" target="_blank" rel="noopener noreferrer">Share score on Telegram</a></section>
+<section>
+  <small>02:17 AM</small>
+  <h1>RIFT</h1>
+  <p id="story">Follow the arrow. Shoot the bolts, defeat the station boss, then board the train. Walk over gold pickups for upgrades.</p>
+  <p><b>Move</b> with WASD or arrow keys<br><b>Hold Space</b> to shoot bolts and enemies<br>Hold Shift to sprint · Esc to pause</p>
+  <label id="profile">Player name
+    <select id="playerName">
+      <option>Guest</option><option>Neon Fox</option><option>Night Owl</option>
+      <option>Ghost Rail</option><option>Blue Comet</option><option>Red Lynx</option>
+      <option>Silver Kite</option><option>Volt</option><option>Echo</option>
+    </select>
+  </label>
+  <div id="record" aria-live="polite"></div>
+  <button>PRESS ENTER TO PLAY →</button>
+  <a hidden id="share" target="_blank" rel="noopener noreferrer">Share score on Telegram</a>
+</section>
 <div id="pad">
   <button id="stick" aria-label="Drag to move, drag farther to sprint"><span></span></button>
   <button id="fire">FIRE</button>

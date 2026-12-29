@@ -36,6 +36,7 @@ function advance(){
     return
   }
   gameEvent('cleared')
+  showRecord(true)
   checkpoint={score,gun:player.gun,boost:player.boost,maxHp:player.maxHp}
   level++
   reset()
@@ -47,6 +48,28 @@ function blocked(x,y,r){
     x>a-r&&x<a+w+r&&y>b-r&&y<b+h+r)
 }
 let score=0
+const profile=document.querySelector('#profile')
+const playerName=document.querySelector('#playerName')
+const record=document.querySelector('#record')
+const bestScores=new Map()
+function showRecord(save=false){
+  const name=playerName.value
+  const key='rift.best.'+name
+  let best=bestScores.get(name)||0
+  let persistent=true
+  try{
+    const previous=Number(localStorage.getItem(key))
+    if(Number.isSafeInteger(previous))best=Math.max(best,previous)
+    if(save&&score>best)localStorage.setItem(key,String(score))
+  }catch{
+    persistent=false
+  }
+  if(save)best=Math.max(best,score)
+  bestScores.set(name,best)
+  const current=mode==='ready'?'':name+' · '+score+' pts · '
+  record.textContent=current+'Best '+(persistent?'on this browser':'this session')+': '+best
+}
+playerName.onchange=()=>showRecord()
 const share=document.querySelector('#share')
 const telegram=window.Telegram?.WebApp
 const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||
@@ -65,7 +88,7 @@ const sessionKey=new URLSearchParams(location.hash.slice(1)).get('alerts')
 if(sessionKey)history.replaceState(null,'',location.pathname+location.search)
 function gameEvent(event){
   const link=location.protocol==='https:'?location.origin+location.pathname:'https://rift-neon-district.bluishpapaya6.chatgpt.site/'
-  const text='Rift • '+score+' points • Level '+(level+1)+' of 3 • '+district.name
+  const text='Rift • '+playerName.value+' • '+score+' points • Level '+(level+1)+' of 3 • '+district.name
   share.href='https://t.me/share/url?'+new URLSearchParams({url:link,text})
   share.hidden=false
   if(!sessionKey||event==='pause')return
@@ -163,7 +186,9 @@ function reset(){
   }
   shots=[]
   timer=0
+  message=''
   mode='ready'
+  showRecord()
 }
 reset()
 function pause(){
@@ -172,12 +197,15 @@ function pause(){
   mode='paused'
   gameEvent('pause')
   story.textContent=boss?'Paused. Defeat the station guard. Dodge red fire and marked zones.':seals.length?'Paused. Follow the arrow to the next bolt.':'Paused. Follow the gold arrow to board the train.'
+  if(message)story.textContent+=' Last clue: '+message
+  showRecord()
   panel.hidden=false
   button.textContent=mobile?'RESUME':'ENTER TO RESUME →'
   keys={}
   mouse.down=false
 }
 button.onclick=()=>{
+  profile.hidden=true
   if(mode==='won'){
     level=0
     checkpoint=null
@@ -188,6 +216,7 @@ button.onclick=()=>{
 }
 onblur=pause
 onkeydown=e=>{
+  if(e.target===playerName)return
   if(e.target===share&&e.code==='Enter')return
   if(e.code==='Space')e.preventDefault()
   if(e.code==='Enter')e.preventDefault()
@@ -211,6 +240,7 @@ onmouseup=()=>mouse.down=false
 function finish(won){
   releasePads.forEach(release=>release())
   mode=won?'won':'lost'
+  showRecord(true)
   gameEvent(mode)
   panel.hidden=false
   mouse.down=false
@@ -291,20 +321,26 @@ function updateEnemies(dt){
     return false
   })
 }
+function clearShot(target){
+  const angle=Math.atan2(target.y-player.y,target.x-player.x)
+  const range=distance(player,target)
+  for(let i=5;i<range;i+=8){
+    if(blocked(player.x+i*Math.cos(angle),player.y+i*Math.sin(angle),2))return false
+  }
+  return true
+}
+function bossHint(){
+  if(hazards.some(zone=>distance(player,zone)<zone.radius))return 'Move out of the red circle!'
+  if(distance(player,boss)>=460)return 'Follow the arrow to '+boss.name
+  if(!clearShot(boss))return 'Move past the wall for a clear shot'
+  return mobile?'Keep moving and hold FIRE':'Keep moving and hold SPACE to fire'
+}
 function aim(){
   if(keys.Space||touch.fire){
     const targets=[...seals,...drones].filter(a=>distance(player,a)<460)
     targets.sort((a,b)=>distance(player,a)-distance(player,b))
     for(const target of targets){
-      const angle=Math.atan2(target.y-player.y,target.x-player.x)
-      let clear=true
-      for(let i=5;i<distance(player,target);i+=8){
-        if(blocked(player.x+i*Math.cos(angle),player.y+i*Math.sin(angle),2)){
-          clear=false
-          break
-        }
-      }
-      if(clear)return angle
+      if(clearShot(target))return Math.atan2(target.y-player.y,target.x-player.x)
     }
   }
   if(mouse.down&&!keys.Space&&!touch.fire){
@@ -637,14 +673,14 @@ function mobileHud(w,h,x,y){
   }
   g.restore()
   let hint=seals.length?'Bolts '+(total-seals.length)+'/'+total+' • Follow the arrow':'Board the train'
-  if(boss)hint=hazards.length?'Dodge the red circle!':'Defeat the boss'
+  if(boss)hint=bossHint()
   else if(seals.length&&distance(p,target)<210)hint='Hold FIRE to hit the bolt'
-  if(noticeTime>0&&!hazards.length)hint=notice
+  if(noticeTime>0&&!boss)hint=notice
   const hintY=top+61
   const box=Math.min(w-20,Math.max(200,hint.length*7.5+24))
   rect((w-box)/2,hintY-14,box,24,'#040b20df')
   label(hint,w/2,hintY+3,gold,12)
-  if(timer>0&&!short&&!boss){
+  if(timer>0&&(!short||boss)){
     rect(5,hintY+14,w-10,26,'#040b20da')
     label(message,w/2,hintY+31,white,Math.min(12,(w-20)/message.length/0.61))
   }
@@ -800,8 +836,7 @@ function draw(){
     const danger=drones.some(d=>distance(d,p)<290)
     let action=seals.length?'Follow the arrow to the next bolt':'Follow the gold arrow to the train'
     if(boss){
-      action=distance(p,boss)>460?'Follow the arrow to the boss':'Dodge and hold SPACE to fire'
-      if(hazards.length)action='Move out of the red circle!'
+      action=bossHint()
     }else if(nearby)action=seals.length?'Hold SPACE to shoot the bolt':'Move into the gold circle to board'
     else if(danger)action='Hold SPACE to shoot enemies'
     g.save()
@@ -813,8 +848,8 @@ function draw(){
     if(noticeTime>0)label(notice,w/2,h-112,gold,17)
     g.restore()
     drawTrail(target,screenX,screenY)
-    if(timer>0&&!boss){
-      const bannerY=nearTop?h-330:90
+    if(timer>0){
+      const bannerY=nearTop?h-330:boss&&w<850?158:90
       rect(w/2-240,bannerY,480,42,'#040b20ee')
       label(message,w/2,bannerY+26,white)
     }
